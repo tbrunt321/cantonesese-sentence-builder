@@ -23,13 +23,17 @@
   .jp-big { font-size:1.1rem; color:#555; }
   .stats { display:flex; gap:15px; flex-wrap:wrap; }
   .stat { background:#f0f0f0; padding:10px 14px; border-radius:8px; }
+  .listening { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.55; } }
+  .difficulty-badge { font-size:.8rem; font-weight:normal; background:#eee; padding:4px 7px; border-radius:5px; margin-left:6px; }
   select { padding:9px; border-radius:7px; border:1px solid #ccc; font-size:1rem; }
   .hint { color:#666; font-size:.95rem; }
+
 </style>
 </head>
 <body>
 <h1>廣東話 Cantonese Sentence Builder</h1>
-<p>Build sentences from structures. Type Traditional Chinese or Jyutping — tone numbers are NOT required. Common learner romanisation variants are accepted.</p>
+<p>Build sentences from structures. Type Traditional Chinese or Jyutping — tone numbers are NOT required. Common learner romanisation variants are accepted. Vocabulary has been expanded using the DeFrancis readers.</p>
 
 <div class="card">
   <div class="stats">
@@ -45,6 +49,42 @@
       <option value="weak">Weak structures</option>
     </select>
   </p>
+  <p>
+    <label><strong>Vocabulary difficulty:</strong></label>
+    <select id="vocabDifficulty">
+      <option value="all">All vocabulary</option>
+      <option value="beginner">Beginner</option>
+      <option value="intermediate">Intermediate</option>
+      <option value="advanced">Advanced</option>
+    </select>
+  </p>
+  <p>
+    <label><strong>Vocabulary topic:</strong></label>
+    <select id="vocabTopic">
+      <option value="all">All topics</option>
+      <option value="food">🍜 Food & drink</option>
+      <option value="people">👥 People & relationships</option>
+      <option value="work">💼 Work & study</option>
+      <option value="health">❤️ Health & body</option>
+      <option value="activities">⚽ Activities & hobbies</option>
+      <option value="travel">✈️ Travel & places</option>
+      <option value="home">🏠 Home & daily life</option>
+      <option value="shopping">🛍️ Shopping & money</option>
+      <option value="time">🕐 Time & routines</option>
+      <option value="weather">☀️ Weather & nature</option>
+      <option value="communication">💬 Communication & language</option>
+      <option value="general">📚 General vocabulary</option>
+    </select>
+  </p>
+  <p>
+    <label><strong>Sentence structure difficulty:</strong></label>
+    <select id="structureDifficulty">
+      <option value="all">All structures</option>
+      <option value="beginner">Beginner</option>
+      <option value="intermediate">Intermediate</option>
+      <option value="advanced">Advanced</option>
+    </select>
+  </p>
 </div>
 
 <div class="card">
@@ -55,60 +95,222 @@
   <hr>
   <div class="prompt"><strong>Your task:</strong> <span id="prompt"></span></div>
   <div class="hint" id="hint"></div>
-  <textarea id="answer" placeholder="Type Chinese or Jyutping — tones optional…"></textarea>
+  <textarea id="answer" placeholder="Type Chinese or Jyutping — tones optional, or use 🎤 to answer aloud. Press Enter to check…"></textarea>
   <br>
   <button id="checkBtn">Check answer</button>
   <button class="secondary" id="speakBtn">🔊 Play Cantonese</button>
+  <button class="secondary" id="speakAnswerBtn">🎤 Speak my answer</button>
   <button class="secondary" id="hintBtn">Show hint</button>
   <button class="secondary" id="nextBtn">Next question →</button>
   <div id="feedback"></div>
 </div>
 
 <script>
+
+
+
+const defrancisVocabulary = [
+["是","si6","to be / is"],["嗎","maa3","question particle"],["不","bat1","not"],["他","taa1","he"],["她","taa1","she"],
+["誰","seoi4","who"],["也","jaa5","also"],["的","dik1","possessive/structural particle"],["什麼","sam6 mo1","what"],
+["名字","meng2 zi6","name"],["叫","giu3","be called"],["學生","hok6 saang1","student"],["老師","lou5 si1","teacher"],
+["同學","tung4 hok6","classmate"],["中文","zung1 man4","Chinese language"],["漢語","hon3 jyu5","Chinese language"],
+["英語","jing1 jyu5","English language"],["美國","mei5 gwok3","United States"],["中國","zung1 gwok3","China"],
+["英國","jing1 gwok3","United Kingdom"],["法國","faat3 gwok3","France"],["德國","dak1 gwok3","Germany"],
+["哪","naa5","which"],["國","gwok3","country"],["工作","gung1 zok3","work/job"],["做事","zou6 si6","do things/work"],
+["醫生","ji1 saang1","doctor"],["工人","gung1 jan4","worker"],["先生","sin1 saang1","Mr./sir"],
+["小姐","siu2 ze2","Miss"],["父親","fu6 can1","father"],["母親","mou5 can1","mother"],
+["爸爸","baa4 baa1","dad"],["媽媽","maa1 maa1","mum"],["哥哥","go4 go1","older brother"],["弟弟","dai6 dai2","younger brother"],
+["姐姐","ze2 ze2","older sister"],["妹妹","mui6 mui6","younger sister"],["孩子","haai4 zi2","child"],
+["兒子","ji4 zi2","son"],["女兒","neoi5 ji4","daughter"],["丈夫","zaap6 fu1","husband"],["太太","taai3 taai2","wife"],
+["多少","do1 siu2","how many/how much"],["幾","gei2","how many/how much"],["多","do1","many/much"],["少","siu2","few/little"],
+["長","coeng4","long"],["短","dyun2","short"],["新","san1","new"],["舊","gau6","old"],["矮","ai2","short (height)"],
+["壞","waai6","bad"],["對","deoi3","correct"],["錯","co3","wrong"],["閒","haan4","free/leisure"],["累","leoi6","tired"],
+["以前","ji5 cin4","before"],["以後","ji5 hau6","after/later"],["昨天","zo2 tin1","yesterday"],["今天","gam1 jat6","today"],
+["明天","ming4 tin1","tomorrow"],["今年","gam1 nin4","this year"],["去年","heoi3 nin4","last year"],["明年","ming4 nin4","next year"],
+["年","nin4","year"],["月","jyut6","month"],["日","jat6","day/date"],["號","hou6","number/date"],
+["星期","sing1 kei4","week"],["點","dim2","o'clock"],["鐘","zung1","clock/hour"],["分鐘","fan1 zung1","minute"],
+["半","bun3","half"],["歲","seoi3","years old"],["幾歲","gei2 seoi3","how old"],["生日","saang1 jat6","birthday"],
+["年紀","nin4 gei2","age"],["這","ze5","this"],["那","naa5","that"],["這個","ze5 go3","this one"],["那個","naa5 go3","that one"],
+["哪裡","naa5 leoi5","where"],["裡","leoi5","inside"],["外","ngoi6","outside"],["上","soeng6","up/on"],["下","haa6","down/below"],
+["前","cin4","front/before"],["後","hau6","back/after"],["左","zo2","left"],["右","jau6","right"],
+["東","dung1","east"],["西","sai1","west"],["南","naam4","south"],["北","bak1","north"],
+["來","lai4","come"],["回","wui4","return"],["到","dou3","arrive/to"],["住","zyu6","live/reside"],["在","zoi6","be at/in"],
+["知道","zi1 dou3","know"],["認識","jing6 sik1","know/be acquainted"],["明白","ming4 baak6","understand"],["希望","hei1 mong6","hope"],
+["喜歡","hei2 fun1","like"],["愛","oi3","love"],["問","man6","ask"],["回答","wui4 daap3","answer"],["告訴","gou3 sou3","tell"],
+["說","syut3","say/speak"],["聽見","teng1 gin3","hear"],["看見","hon1 gin3","see"],["讀","duk6","read"],["寫","se2","write"],
+["教","gaau3","teach"],["練習","lin6 zaap6","practise"],["開始","hoi1 ci2","begin/start"],["結束","git3 cuk1","finish/end"],
+["忘記","mong4 gei3","forget"],["記得","gei3 dak1","remember"],["找","zaau2","look for"],["給","kap1","give"],["拿","naa4","take/hold"],
+["帶","daai3","bring/take"],["送","sung3","give/send"],["賣","maai6","sell"],["用","jung6","use"],["借","ze3","borrow/lend"],
+["還","waan4","return/pay back"],["開","hoi1","open"],["關","gwaan1","close"],["進","zeon3","enter"],["出","ceot1","go out"],
+["走路","zau2 lou6","walk"],["坐車","co5 ce1","take a vehicle"],["公共汽車","gung1 gung6 hei3 ce1","bus"],
+["火車","fo2 ce1","train"],["飛機","fei1 gei1","airplane"],["船","syun4","boat"],["自行車","zi6 hang4 ce1","bicycle"],
+["路","lou6","road"],["街","gaai1","street"],["地方","dei6 fong1","place"],["城市","sing4 si5","city"],["鄉下","hoeng1 haa6","countryside"],
+["北京","bak1 ging1","Beijing"],["上海","soeng6 hoi2","Shanghai"],["台灣","toi4 waan1","Taiwan"],
+["房子","fong4 zi2","house"],["房間","fong4 gaan1","room"],["門","mun4","door"],["窗戶","coeng1 wu6","window"],
+["桌子","coek3 zi2","table"],["椅子","ji2 zi2","chair"],["床","cong4","bed"],["衣服","ji1 fuk6","clothes"],["鞋","haai4","shoes"],
+["銀行","ngan4 hong4","bank"],["商店","soeng1 dim3","shop"],["市場","si5 coeng4","market"],["飯店","faan6 dim3","hotel"],
+["醫院","ji1 jyun2","hospital"],["大學","daai6 hok6","university"],["中學","zung1 hok6","secondary school"],["小學","siu2 hok6","primary school"],
+["課","fo3","lesson/class"],["課本","fo3 bun2","textbook"],["考試","haau2 si3","exam"],["問題","man6 tai4","question/problem"],["答案","daap3 on3","answer"],
+["方法","fong1 faat3","method/way"],["事情","si6 cing4","matter/thing"],["生活","sang1 wut6","life"],["世界","sai3 gaai3","world"],
+["新聞","san1 man4","news"],["報紙","bou3 zi2","newspaper"],["書店","syu1 dim3","bookshop"],["照片","ziu3 pin3","photo"],
+["天氣","tin1 hei3","weather"],["雨","jyu5","rain"],["雪","syut3","snow"],["風","fung1","wind"],["太陽","taai3 joeng4","sun"],
+["春天","ceon1 tin1","spring"],["夏天","haa6 tin1","summer"],["秋天","cau1 tin1","autumn"],["冬天","dung1 tin1","winter"],
+["籃球","laam4 kau4","basketball"],["游泳","jau4 wing6","swimming"],["唱歌","coeng3 go1","sing"],["跳舞","tiu3 mou5","dance"],
+["玩","waan2","play"],["休息","jau1 sik1","rest"],["睡覺","seoi6 gaau3","sleep"],["雞蛋","gai1 daan6","egg"],["米","mai5","rice (uncooked)"],
+["麵包","min6 baau1","bread"],["牛奶","ngau4 naai5","milk"],["杯","bui1","cup"],["碗","wun2","bowl"],
+["漂亮","piu1 loeng6","beautiful"],["年輕","nin4 hing1","young"],["容易","jung4 ji6","easy"],["困難","kwan3 naan4","difficult"],
+["重要","zung6 jiu3","important"],["有意思","jau5 ji3 si1","interesting"],["有趣","jau5 ceoi3","interesting/fun"],["特別","dak6 bit6","special"],
+["普通","pou2 tung1","ordinary"],["方便","fong1 bin6","convenient"],["可能","ho2 nang4","possible"],["一定","jat1 ding6","certainly"],
+["因為","jan1 wai6","because"],["所以","so2 ji5","therefore/so"],["但是","daan6 si6","but"],["如果","jyu4 gwo2","if"],
+["雖然","seoi1 jin4","although"],["也許","jaa5 heoi2","perhaps"]
+];
+
 const structures = [
   {id:1, name:"Basic sentence", pattern:"Subject + Verb + Object", jp:"S + V + O", meaning:"I do X", core:true,
    exercises:[
-    ["I eat rice/a meal.","我食飯","ngo5 sik6 faan6"],
-    ["I drink coffee.","我飲咖啡","ngo5 jam2 gaa3 fe1"],
-    ["I watch a film.","我睇戲","ngo5 tai2 hei3"],
-    ["I listen to music.","我聽歌","ngo5 teng1 go1"]
-   ]},
+    ["I eat rice/a meal.", "我食飯", "ngo5 sik6 faan6"],
+    ["I drink coffee.", "我飲咖啡", "ngo5 jam2 gaa3 fe1"],
+    ["I watch a film.", "我睇戲", "ngo5 tai2 hei3"],
+    ["I listen to music.", "我聽歌", "ngo5 teng1 go1"],
+    ["I buy a book.", "我買書", "ngo5 maai5 syu1"],
+    ["I cook dinner.", "我煮晚飯", "ngo5 zyu2 maan5 faan6"],
+    ["I learn Cantonese.", "我學廣東話", "ngo5 hok6 gwong2 dung1 waa2"],
+    ["I play football.", "我踢足球", "ngo5 tek3 zuk1 kau4"],
+    ["I drink water.", "我飲水", "ngo5 jam2 seoi2"],
+    ["I eat noodles.", "我食麵", "ngo5 sik6 min6"],
+    ["I read a book.", "我睇書", "ngo5 tai2 syu1"],
+    ["I listen to music at home.", "我喺屋企聽歌", "ngo5 hai2 uk1 kei2 teng1 go1"],
+    ["I read the newspaper.", "我睇報紙", "ngo5 tai2 bou3 zi2"],
+    ["I write a letter.", "我寫信", "ngo5 se2 seon3"],
+    ["I buy clothes.", "我買衫", "ngo5 maai5 saam1"],
+    ["I take the train.", "我坐火車", "ngo5 co5 fo2 ce1"],
+    ["I drink milk.", "我飲牛奶", "ngo5 jam2 ngau4 naai5"],
+    ["I eat fruit.", "我食水果", "ngo5 sik6 seoi2 gwo2"],
+    ["I play basketball.", "我打籃球", "ngo5 daa2 laam4 kau4"],
+    ["I study Chinese.", "我學中文", "ngo5 hok6 zung1 man4"],
+    ["I teach English.", "我教英文", "ngo5 gaau3 jing1 man4"],
+    ["I practise Cantonese.", "我練習廣東話", "ngo5 lin6 zaap6 gwong2 dung1 waa2"],
+    ["I open the door.", "我開門", "ngo5 hoi1 mun4"],
+    ["I close the window.", "我關窗", "ngo5 gwaan1 coeng1"]
+  ]},
   {id:2, name:"Time + action", pattern:"Subject + Time + Verb + Object", jp:"S + time + V + O", meaning:"I do X at a particular time", core:true,
    exercises:[
-    ["I eat tomorrow.","我聽日食飯","ngo5 ting1 jat6 sik6 faan6"],
-    ["I go to London tomorrow.","我聽日去倫敦","ngo5 ting1 jat6 heoi3 Leon4-dun1"],
-    ["I study Cantonese every day.","我每日學廣東話","ngo5 mui5 jat6 hok6 gwong2 dung1 waa2"]
-   ]},
+    ["I eat tomorrow.", "我聽日食飯", "ngo5 ting1 jat6 sik6 faan6"],
+    ["I go to London tomorrow.", "我聽日去倫敦", "ngo5 ting1 jat6 heoi3 Leon4-dun1"],
+    ["I study Cantonese every day.", "我每日學廣東話", "ngo5 mui5 jat6 hok6 gwong2 dung1 waa2"],
+    ["I drink coffee in the morning.", "我朝早飲咖啡", "ngo5 ziu1 zou2 jam2 gaa3 fe1"],
+    ["I go to work tomorrow.", "我聽日返工", "ngo5 ting1 jat6 faan1 gung1"],
+    ["I watch a film tonight.", "我夜晚睇電影", "ngo5 je6 maan5 tai2 din6 jing2"],
+    ["I play football on Saturday.", "我星期六踢足球", "ngo5 sing1 kei4 luk6 tek3 zuk1 kau4"],
+    ["I go home this evening.", "我今晚返屋企", "ngo5 gam1 maan5 faan1 uk1 kei2"],
+    ["I eat lunch every day.", "我每日食晏", "ngo5 mui5 jat6 sik6 aan3"],
+    ["I study English every week.", "我每個星期學英文", "ngo5 mui5 go3 sing1 kei4 hok6 jing1 man4"],
+    ["I read the newspaper in the morning.", "我朝早睇報紙", "ngo5 ziu1 zou2 tai2 bou3 zi2"],
+    ["I take the train tomorrow.", "我聽日坐火車", "ngo5 ting1 jat6 co5 fo2 ce1"],
+    ["I study Chinese every week.", "我每個星期學中文", "ngo5 mui5 go3 sing1 kei4 hok6 zung1 man4"],
+    ["I go to the bank on Monday.", "我星期一去銀行", "ngo5 sing1 kei4 jat1 heoi3 ngan4 hong4"],
+    ["I buy clothes this weekend.", "我今個星期買衫", "ngo5 gam1 go3 sing1 kei4 maai5 saam1"],
+    ["I play basketball on Saturday.", "我星期六打籃球", "ngo5 sing1 kei4 luk6 daa2 laam4 kau4"],
+    ["I cook dinner tonight.", "我今晚煮晚飯", "ngo5 gam1 maan5 zyu2 maan5 faan6"],
+    ["I practise Cantonese every day.", "我每日練習廣東話", "ngo5 mui5 jat6 lin6 zaap6 gwong2 dung1 waa2"]
+  ]},
   {id:3, name:"Want to", pattern:"Subject + 想 + Verb + Object", jp:"S + soeng2 + V + O", meaning:"I want to do X", core:true,
    exercises:[
-    ["I want to eat.","我想食飯","ngo5 soeng2 sik6 faan6"],
-    ["I want to drink coffee.","我想飲咖啡","ngo5 soeng2 jam2 gaa3 fe1"],
-    ["I want to go to Japan.","我想去日本","ngo5 soeng2 heoi3 jat6 bun2"]
-   ]},
+    ["I want to eat.", "我想食飯", "ngo5 soeng2 sik6 faan6"],
+    ["I want to drink coffee.", "我想飲咖啡", "ngo5 soeng2 jam2 gaa3 fe1"],
+    ["I want to go to Japan.", "我想去日本", "ngo5 soeng2 heoi3 jat6 bun2"],
+    ["I want to buy a car.", "我想買車", "ngo5 soeng2 maai5 ce1"],
+    ["I want to learn Cantonese.", "我想學廣東話", "ngo5 soeng2 hok6 gwong2 dung1 waa2"],
+    ["I want to watch a film.", "我想睇電影", "ngo5 soeng2 tai2 din6 jing2"],
+    ["I want to travel next week.", "我想下個星期去旅行", "ngo5 soeng2 haa6 go3 sing1 kei4 heoi3 leoi5 hang4"],
+    ["I want to eat noodles.", "我想食麵", "ngo5 soeng2 sik6 min6"],
+    ["I want to play football.", "我想踢足球", "ngo5 soeng2 tek3 zuk1 kau4"],
+    ["I want to go home.", "我想返屋企", "ngo5 soeng2 faan1 uk1 kei2"],
+    ["I want to read the newspaper.", "我想睇報紙", "ngo5 soeng2 tai2 bou3 zi2"],
+    ["I want to buy clothes.", "我想買衫", "ngo5 soeng2 maai5 saam1"],
+    ["I want to take the train.", "我想坐火車", "ngo5 soeng2 co5 fo2 ce1"],
+    ["I want to drink milk.", "我想飲牛奶", "ngo5 soeng2 jam2 ngau4 naai5"],
+    ["I want to learn Chinese.", "我想學中文", "ngo5 soeng2 hok6 zung1 man4"],
+    ["I want to visit Beijing.", "我想去北京", "ngo5 soeng2 heoi3 bak1 ging1"],
+    ["I want to ask the teacher.", "我想問老師", "ngo5 soeng2 man6 lou5 si1"],
+    ["I want to play basketball.", "我想打籃球", "ngo5 soeng2 daa2 laam4 kau4"]
+  ]},
   {id:4, name:"Have / don't have", pattern:"Subject + 有 / 冇 + Object", jp:"S + jau5 / mou5 + N", meaning:"I have / don't have X", core:true,
    exercises:[
-    ["I have time.","我有時間","ngo5 jau5 si4 gaan3"],
-    ["I don't have a car.","我冇車","ngo5 mou5 ce1"],
-    ["I don't have money.","我冇錢","ngo5 mou5 cin2"]
-   ]},
+    ["I have time.", "我有時間", "ngo5 jau5 si4 gaan3"],
+    ["I don't have a car.", "我冇車", "ngo5 mou5 ce1"],
+    ["I don't have money.", "我冇錢", "ngo5 mou5 cin2"],
+    ["I have a phone.", "我有電話", "ngo5 jau5 din6 waa2"],
+    ["I have a friend in Hong Kong.", "我喺香港有朋友", "ngo5 hai2 hoeng1 gong2 jau5 pang4 jau5"],
+    ["I don't have a car at home.", "我屋企冇車", "ngo5 uk1 kei2 mou5 ce1"],
+    ["We have time tomorrow.", "我哋聽日有時間", "ngo5 dei6 ting1 jat6 jau5 si4 gaan3"],
+    ["There is a restaurant here.", "呢度有間餐廳", "ni1 dou6 jau5 gaan1 caan1 teng1"],
+    ["There isn't anyone there.", "嗰度冇人", "go2 dou6 mou5 jan4"],
+    ["I have a sister.", "我有姐姐", "ngo5 jau5 ze2 ze2"],
+    ["I have a brother.", "我有哥哥", "ngo5 jau5 go4 go1"],
+    ["I have a Chinese book.", "我有本中文書", "ngo5 jau5 bun2 zung1 man4 syu1"],
+    ["I have a question.", "我有問題", "ngo5 jau5 man6 tai4"],
+    ["I have a job.", "我有工作", "ngo5 jau5 gung1 zok3"],
+    ["I don't have a bicycle.", "我冇單車", "ngo5 mou5 daan1 ce1"],
+    ["I don't have time today.", "我今日冇時間", "ngo5 gam1 jat6 mou5 si4 gaan3"],
+    ["There is a bank here.", "呢度有間銀行", "ni1 dou6 jau5 gaan1 ngan4 hong4"],
+    ["There is a hospital nearby.", "附近有醫院", "fu6 gan6 jau5 ji1 jyun2"]
+  ]},
   {id:5, name:"Past experience", pattern:"Subject + Verb + 過 + Object", jp:"S + V + gwo3 + O", meaning:"I've done X before", core:true,
    exercises:[
-    ["I've been to Japan.","我去過日本","ngo5 heoi3 gwo3 jat6 bun2"],
-    ["I've seen this film before.","我睇過呢套戲","ngo5 tai2 gwo3 ni1 tou3 hei3"],
-    ["I've eaten at this restaurant before.","我食過呢間餐廳","ngo5 sik6 gwo3 ni1 gaan1 caan1 teng1"]
-   ]},
+    ["I've been to Japan.", "我去過日本", "ngo5 heoi3 gwo3 jat6 bun2"],
+    ["I've seen this film before.", "我睇過呢套戲", "ngo5 tai2 gwo3 ni1 tou3 hei3"],
+    ["I've eaten at this restaurant before.", "我食過呢間餐廳", "ngo5 sik6 gwo3 ni1 gaan1 caan1 teng1"],
+    ["I've been to Hong Kong.", "我去過香港", "ngo5 heoi3 gwo3 hoeng1 gong2"],
+    ["I've tried this food before.", "我食過呢樣嘢", "ngo5 sik6 gwo3 ni1 joeng6 je5"],
+    ["I've learned Mandarin before.", "我學過普通話", "ngo5 hok6 gwo3 pou2 tung1 waa2"],
+    ["I've played football before.", "我踢過足球", "ngo5 tek3 gwo3 zuk1 kau4"],
+    ["I've travelled to London before.", "我去過倫敦旅行", "ngo5 heoi3 gwo3 Leon4-dun1 leoi5 hang4"],
+    ["I've been to China.", "我去過中國", "ngo5 heoi3 gwo3 zung1 gwok3"],
+    ["I've been to Beijing.", "我去過北京", "ngo5 heoi3 gwo3 bak1 ging1"],
+    ["I've been to Shanghai.", "我去過上海", "ngo5 heoi3 gwo3 soeng6 hoi2"],
+    ["I've taken the train before.", "我坐過火車", "ngo5 co5 gwo3 fo2 ce1"],
+    ["I've read this book before.", "我睇過呢本書", "ngo5 tai2 gwo3 ni1 bun2 syu1"],
+    ["I've eaten Chinese food before.", "我食過中國菜", "ngo5 sik6 gwo3 zung1 gwok3 coi3"],
+    ["I've studied English before.", "我學過英文", "ngo5 hok6 gwo3 jing1 man4"],
+    ["I've played basketball before.", "我打過籃球", "ngo5 daa2 gwo3 laam4 kau4"]
+  ]},
   {id:6, name:"Negative", pattern:"Subject + 唔 + Verb + Object", jp:"S + m4 + V + O", meaning:"I don't / am not doing X", core:true,
    exercises:[
-    ["I don't eat spicy food.","我唔食辣","ngo5 m4 sik6 laat6"],
-    ["I don't drink alcohol.","我唔飲酒","ngo5 m4 jam2 zau2"],
-    ["I don't go.","我唔去","ngo5 m4 heoi3"]
-   ]},
+    ["I don't eat spicy food.", "我唔食辣", "ngo5 m4 sik6 laat6"],
+    ["I don't drink alcohol.", "我唔飲酒", "ngo5 m4 jam2 zau2"],
+    ["I don't go.", "我唔去", "ngo5 m4 heoi3"],
+    ["I don't watch television.", "我唔睇電視", "ngo5 m4 tai2 din6 si6"],
+    ["I don't like coffee.", "我唔鍾意咖啡", "ngo5 m4 zung1 ji3 gaa3 fe1"],
+    ["I don't play football.", "我唔踢足球", "ngo5 m4 tek3 zuk1 kau4"],
+    ["I don't speak Mandarin.", "我唔講普通話", "ngo5 m4 gong2 pou2 tung1 waa2"],
+    ["I don't go to work on Saturday.", "我星期六唔返工", "ngo5 sing1 kei4 luk6 m4 faan1 gung1"],
+    ["I don't read newspapers.", "我唔睇報紙", "ngo5 m4 tai2 bou3 zi2"],
+    ["I don't drink milk.", "我唔飲牛奶", "ngo5 m4 jam2 ngau4 naai5"],
+    ["I don't eat meat.", "我唔食肉", "ngo5 m4 sik6 juk6"],
+    ["I don't know that person.", "我唔識嗰個人", "ngo5 m4 sik1 go2 go3 jan4"],
+    ["I don't understand Chinese.", "我唔明白中文", "ngo5 m4 ming4 baak6 zung1 man4"],
+    ["I don't remember his name.", "我唔記得佢個名", "ngo5 m4 gei3 dak1 keoi5 go3 meng2"],
+    ["I don't have a bicycle.", "我冇單車", "ngo5 mou5 daan1 ce1"],
+    ["I don't go to work on Sunday.", "我星期日唔返工", "ngo5 sing1 kei4 jat6 m4 faan1 gung1"]
+  ]},
   {id:7, name:"Not yet", pattern:"Subject + 未 + Verb + Object", jp:"S + mei6 + V + O", meaning:"I haven't done X yet", core:true,
    exercises:[
-    ["I haven't eaten yet.","我未食飯","ngo5 mei6 sik6 faan6"],
-    ["I haven't been to Japan yet.","我未去過日本","ngo5 mei6 heoi3 gwo3 jat6 bun2"],
-    ["He hasn't gone home yet.","佢未返屋企","keoi5 mei6 faan1 uk1 kei2"]
-   ]},
+    ["I haven't eaten yet.", "我未食飯", "ngo5 mei6 sik6 faan6"],
+    ["I haven't been to Japan yet.", "我未去過日本", "ngo5 mei6 heoi3 gwo3 jat6 bun2"],
+    ["He hasn't gone home yet.", "佢未返屋企", "keoi5 mei6 faan1 uk1 kei2"],
+    ["I haven't finished the book yet.", "我未睇完本書", "ngo5 mei6 tai2 jyun4 bun2 syu1"],
+    ["I haven't drunk coffee yet.", "我未飲咖啡", "ngo5 mei6 jam2 gaa3 fe1"],
+    ["We haven't left yet.", "我哋未走", "ngo5 dei6 mei6 zau2"],
+    ["She hasn't arrived at work yet.", "佢未返工", "keoi5 mei6 faan1 gung1"],
+    ["I haven't read the newspaper yet.", "我未睇報紙", "ngo5 mei6 tai2 bou3 zi2"],
+    ["I haven't eaten lunch yet.", "我未食晏", "ngo5 mei6 sik6 aan3"],
+    ["I haven't been to Beijing yet.", "我未去過北京", "ngo5 mei6 heoi3 gwo3 bak1 ging1"],
+    ["I haven't learned Chinese yet.", "我未學中文", "ngo5 mei6 hok6 zung1 man4"],
+    ["We haven't started yet.", "我哋未開始", "ngo5 dei6 mei6 hoi1 ci2"],
+    ["She hasn't arrived yet.", "佢未到", "keoi5 mei6 dou3"],
+    ["I haven't bought the book yet.", "我未買本書", "ngo5 mei6 maai5 bun2 syu1"]
+  ]},
   {id:8, name:"Action in progress", pattern:"Subject + Verb + 緊 + Object", jp:"S + V + gan2 + O", meaning:"I am currently doing X", core:true,
    exercises:[
     ["I'm eating.","我食緊飯","ngo5 sik6 gan2 faan6"],
@@ -181,6 +383,7 @@ const structures = [
 
 let current = null;
 let correct = 0, attempts = 0;
+let recentQuestionKeys = [];
 const stats = JSON.parse(localStorage.getItem("cantoStats") || "{}");
 
 function normalizeChinese(s) {
@@ -277,18 +480,122 @@ function updateStats() {
   document.getElementById("attempts").textContent = attempts;
   document.getElementById("accuracy").textContent = attempts ? Math.round(correct/attempts*100)+"%" : "0%";
 }
-function available() {
+
+function structureDifficulty(id) {
+  if (id <= 10) return "beginner";
+  if (id <= 15) return "intermediate";
+  return "advanced";
+}
+
+// Words/phrases that are deliberately treated as higher-level vocabulary.
+// This is a learner-oriented classification, not a formal HSK-style list.
+const intermediateVocab = [
+  "倫敦","日本","香港","廣東話","普通話","旅行","餐廳","電影","足球",
+  "電話","朋友","時間","星期","咖啡","工作","返工","屋企","踢足球",
+  "學英文","學廣東話","去旅行","早起身","煮飯","食早餐","食晚飯"
+];
+
+const advancedVocab = [
+  "老師","同學","中文","英文","漢語","名字","問題","答案","醫生","工人",
+  "北京","上海","台灣","銀行","醫院","火車","飛機","衣服","天氣",
+  "認識","明白","記得","忘記","因為","所以","如果","雖然","希望",
+  "應該","方便","重要","可能","有意思","普通","開始","結束","練習"
+];
+
+function questionVocabularyTopic(ex) {
+  const c = ex[1];
+  const topics = {
+    food:["食","飲","飯","麵","咖啡","茶","水","牛奶","水果","菜","肉","雞","蛋","早餐","晏","晚飯","餐廳","酒","辣","麵包"],
+    people:["朋友","家人","哥哥","弟弟","姐姐","妹妹","爸爸","媽媽","父親","母親","丈夫","太太","老師","同學","學生","醫生","工人","人"],
+    work:["工作","返工","公司","老師","學生","學校","大學","中學","小學","課","課本","考試","同學"],
+    health:["醫生","醫院","身體","病","痛","頭","手","腳","眼","耳","口","肚","健康","攰","累","休息","睡覺"],
+    activities:["足球","籃球","網球","羽毛球","運動","游泳","跑","行","唱歌","跳舞","玩","電影","音樂","旅行"],
+    travel:["旅行","日本","香港","中國","北京","上海","台灣","倫敦","火車","飛機","船","車站","機場","坐車","去","到","酒店","飯店","城市"],
+    home:["屋企","家","房子","房間","門","窗","桌","椅","床","衣服","起身","瞓","睡覺","煮飯","返屋企"],
+    shopping:["買","賣","商店","市場","超市","錢","銀行","貴","平","衫","衣服","鞋","電話","書店"],
+    time:["今日","聽日","尋日","朝早","夜晚","今晚","星期","每日","每個星期","下個星期","今年","去年","明年","而家","以前","以後","時間","鐘","分鐘","生日"],
+    weather:["天氣","雨","雪","風","太陽","春天","夏天","秋天","冬天","熱","凍"],
+    communication:["廣東話","中文","英文","普通話","講","說","問","回答","告訴","聽","睇","讀","寫","電話","名字","問題","答案","明白","知道"]
+  };
+  for (const [topic, words] of Object.entries(topics)) {
+    if (words.some(w => c.includes(w))) return topic;
+  }
+  return "general";
+}
+
+function questionVocabularyDifficulty(ex) {
+  const chinese = ex[1];
+  if (advancedVocab.some(w => chinese.includes(w))) return "advanced";
+  if (intermediateVocab.some(w => chinese.includes(w))) return "intermediate";
+  return "beginner";
+}
+
+function filteredStructures() {
+  const sd = document.getElementById("structureDifficulty").value;
+  return structures.filter(s => sd === "all" || structureDifficulty(s.id) === sd);
+}
+
+function availableQuestions() {
   const mode = document.getElementById("mode").value;
-  if (mode === "core") return structures.filter(s=>s.core);
-  if (mode === "weak") return structures.filter(s=>(stats[s.id]||0) < 0);
-  return structures;
+  const vd = document.getElementById("vocabDifficulty").value;
+  const vt = document.getElementById("vocabTopic").value;
+  let pool = filteredStructures();
+
+  if (mode === "core") pool = pool.filter(s => s.core);
+  if (mode === "weak") pool = pool.filter(s => (stats[s.id] || 0) < 0);
+
+  const questions = [];
+  pool.forEach(s => s.exercises.forEach(ex => {
+    const difficultyOK = vd === "all" || questionVocabularyDifficulty(ex) === vd;
+    const topicOK = vt === "all" || questionVocabularyTopic(ex) === vt;
+    if (difficultyOK && topicOK) questions.push({s, ex});
+  }));
+  return questions;
+}
+function available() {
+  const sd = document.getElementById("structureDifficulty").value;
+  let pool = structures.filter(s => sd === "all" || structureDifficulty(s.id) === sd);
+  const mode = document.getElementById("mode").value;
+  if (mode === "core") pool = pool.filter(s => s.core);
+  if (mode === "weak") pool = pool.filter(s => (stats[s.id] || 0) < 0);
+  return pool;
 }
 function newQuestion() {
-  const pool = available();
-  const s = pool[Math.floor(Math.random()*pool.length)];
-  const ex = s.exercises[Math.floor(Math.random()*s.exercises.length)];
+  let questions = availableQuestions();
+
+  // If a very narrow combination produces no questions, fall back to the
+  // selected structure difficulty while retaining the vocabulary choice.
+  if (!questions.length) {
+    const pool = available();
+    pool.forEach(s => s.exercises.forEach(ex => {
+      const vd = document.getElementById("vocabDifficulty").value;
+      const vt = document.getElementById("vocabTopic").value;
+      if ((vd === "all" || questionVocabularyDifficulty(ex) === vd) &&
+          (vt === "all" || questionVocabularyTopic(ex) === vt)) {
+        questions.push({s, ex});
+      }
+    }));
+  }
+
+  // Final fallback: don't leave the learner stuck with no question.
+  if (!questions.length) {
+    const pool = available();
+    pool.forEach(s => s.exercises.forEach(ex => questions.push({s, ex})));
+  }
+
+  // Avoid recently seen questions where possible, so vocabulary varies much more.
+  const fresh = questions.filter(q => !recentQuestionKeys.includes(q.s.id + "|" + q.ex[0]));
+  const source = fresh.length ? fresh : questions;
+  const item = source[Math.floor(Math.random()*source.length)];
+  const s = item.s;
+  const ex = item.ex;
+  const questionKey = s.id + "|" + ex[0];
+  recentQuestionKeys.push(questionKey);
+  if (recentQuestionKeys.length > 12) recentQuestionKeys.shift();
   current = {s, ex};
-  document.getElementById("structureName").innerHTML = "<strong>Structure "+s.id+": "+s.name+"</strong>";
+  document.getElementById("structureName").innerHTML =
+    "<strong>Structure "+s.id+": "+s.name+"</strong>" +
+    " <span class='difficulty-badge'>"+structureDifficulty(s.id)+" structure · "+questionVocabularyDifficulty(ex)+" vocabulary</span>";
   document.getElementById("structure").textContent = s.pattern;
   document.getElementById("structureJp").textContent = s.jp;
   document.getElementById("structureMeaning").textContent = s.meaning;
@@ -368,6 +675,101 @@ function showHint() {
   if (!current) return;
   document.getElementById("hint").textContent = "Pattern: "+current.s.pattern+"  |  Jyutping framework: "+current.s.jp;
 }
+let cantoneseRecognition = null;
+let isListening = false;
+
+function speakUserAnswer() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    document.getElementById("feedback").className = "feedback incorrect";
+    document.getElementById("feedback").innerHTML =
+      "<strong>Speech recognition isn't available in this browser.</strong>" +
+      "<p>Try the latest version of Google Chrome or Microsoft Edge.</p>";
+    return;
+  }
+
+  // Stop an existing recording if the button is pressed again.
+  if (isListening && cantoneseRecognition) {
+    cantoneseRecognition.stop();
+    return;
+  }
+
+  cantoneseRecognition = new SpeechRecognition();
+  cantoneseRecognition.lang = "yue-HK";
+  cantoneseRecognition.continuous = false;
+  cantoneseRecognition.interimResults = true;
+  cantoneseRecognition.maxAlternatives = 3;
+  isListening = true;
+
+  const button = document.getElementById("speakAnswerBtn");
+  button.textContent = "⏹️ Stop listening";
+  button.classList.add("listening");
+
+  document.getElementById("feedback").className = "feedback";
+  document.getElementById("feedback").innerHTML =
+    "<strong>🎤 Listening…</strong><p>Speak your Cantonese sentence now.</p>";
+
+  cantoneseRecognition.onresult = function(event) {
+    let finalText = "";
+    let interimText = "";
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        finalText += transcript;
+      } else {
+        interimText += transcript;
+      }
+    }
+
+    const text = finalText || interimText;
+    document.getElementById("answer").value = text;
+
+    if (interimText) {
+      document.getElementById("feedback").innerHTML =
+        "<strong>🎤 Listening…</strong><p>Heard: " + interimText + "</p>";
+    } else if (finalText) {
+      document.getElementById("feedback").innerHTML =
+        "<strong>Transcription:</strong><p>" + finalText +
+        "</p><p>Press <strong>Enter</strong> to check your answer.</p>";
+    }
+  };
+
+  cantoneseRecognition.onerror = function(event) {
+    isListening = false;
+    button.textContent = "🎤 Speak my answer";
+    button.classList.remove("listening");
+
+    let message = "I couldn't transcribe that.";
+    if (event.error === "not-allowed") {
+      message = "Microphone access was blocked. Please allow microphone access for this website.";
+    } else if (event.error === "no-speech") {
+      message = "I didn't hear any speech. Please try again.";
+    } else if (event.error === "language-not-supported") {
+      message = "This browser doesn't appear to support Cantonese speech recognition.";
+    }
+
+    document.getElementById("feedback").className = "feedback incorrect";
+    document.getElementById("feedback").innerHTML =
+      "<strong>" + message + "</strong>";
+  };
+
+  cantoneseRecognition.onend = function() {
+    isListening = false;
+    button.textContent = "🎤 Speak my answer";
+    button.classList.remove("listening");
+  };
+
+  try {
+    cantoneseRecognition.start();
+  } catch (e) {
+    isListening = false;
+    button.textContent = "🎤 Speak my answer";
+    button.classList.remove("listening");
+  }
+}
+
 function speakSentence() {
   if (!current || !("speechSynthesis" in window)) {
     document.getElementById("feedback").className = "feedback incorrect";
@@ -404,9 +806,13 @@ function speakSentence() {
 
 document.getElementById("checkBtn").onclick = check;
 document.getElementById("speakBtn").onclick = speakSentence;
+document.getElementById("speakAnswerBtn").onclick = speakUserAnswer;
 document.getElementById("hintBtn").onclick = showHint;
 document.getElementById("nextBtn").onclick = newQuestion;
 document.getElementById("mode").onchange = newQuestion;
+document.getElementById("vocabDifficulty").onchange = newQuestion;
+document.getElementById("vocabTopic").onchange = newQuestion;
+document.getElementById("structureDifficulty").onchange = newQuestion;
 document.getElementById("answer").addEventListener("keydown", e => {
   if (e.ctrlKey && e.key === "Enter") check();
 });
