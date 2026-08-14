@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cantonese Sentence Builder</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 900px; margin: 0 auto; padding: 30px 20px; background:#f7f7f7; color:#222; }
+  .card { background:white; border-radius:14px; padding:24px; margin:18px 0; box-shadow:0 2px 10px rgba(0,0,0,.08); }
+  h1 { margin-top:0; }
+  .structure { font-size:1.45rem; font-weight:bold; margin:10px 0; }
+  .jp { color:#555; font-size:1.1rem; }
+  .meaning { color:#666; }
+  .prompt { font-size:1.2rem; margin:18px 0; }
+  textarea { width:100%; box-sizing:border-box; min-height:90px; padding:12px; font-size:1.1rem; border:1px solid #ccc; border-radius:8px; resize:vertical; }
+  button { border:0; border-radius:8px; padding:11px 16px; margin:8px 6px 0 0; cursor:pointer; font-size:1rem; background:#222; color:white; }
+  button.secondary { background:#e9e9e9; color:#222; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .feedback { margin-top:18px; padding:15px; border-radius:8px; background:#f0f0f0; }
+  .correct { background:#e8f5e9; }
+  .incorrect { background:#fff3e0; }
+  .answer { font-size:1.2rem; font-weight:bold; }
+  .jp-big { font-size:1.1rem; color:#555; }
+  .stats { display:flex; gap:15px; flex-wrap:wrap; }
+  .stat { background:#f0f0f0; padding:10px 14px; border-radius:8px; }
+  select { padding:9px; border-radius:7px; border:1px solid #ccc; font-size:1rem; }
+  .hint { color:#666; font-size:.95rem; }
+</style>
+</head>
+<body>
+<h1>廣東話 Cantonese Sentence Builder</h1>
+<p>Build sentences from structures. Type Traditional Chinese or Jyutping — tone numbers are NOT required. Common learner romanisation variants are accepted.</p>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat">Correct: <span id="correct">0</span></div>
+    <div class="stat">Attempts: <span id="attempts">0</span></div>
+    <div class="stat">Accuracy: <span id="accuracy">0%</span></div>
+  </div>
+  <p>
+    <label>Practice:</label>
+    <select id="mode">
+      <option value="all">All structures</option>
+      <option value="core">Core structures</option>
+      <option value="weak">Weak structures</option>
+    </select>
+  </p>
+</div>
+
+<div class="card">
+  <div id="structureName"></div>
+  <div class="structure" id="structure"></div>
+  <div class="jp" id="structureJp"></div>
+  <div class="meaning" id="structureMeaning"></div>
+  <hr>
+  <div class="prompt"><strong>Your task:</strong> <span id="prompt"></span></div>
+  <div class="hint" id="hint"></div>
+  <textarea id="answer" placeholder="Type Chinese or Jyutping — tones optional…"></textarea>
+  <br>
+  <button id="checkBtn">Check answer</button>
+  <button class="secondary" id="speakBtn">🔊 Play Cantonese</button>
+  <button class="secondary" id="hintBtn">Show hint</button>
+  <button class="secondary" id="nextBtn">Next question →</button>
+  <div id="feedback"></div>
+</div>
+
+<script>
+const structures = [
+  {id:1, name:"Basic sentence", pattern:"Subject + Verb + Object", jp:"S + V + O", meaning:"I do X", core:true,
+   exercises:[
+    ["I eat rice/a meal.","我食飯","ngo5 sik6 faan6"],
+    ["I drink coffee.","我飲咖啡","ngo5 jam2 gaa3 fe1"],
+    ["I watch a film.","我睇戲","ngo5 tai2 hei3"],
+    ["I listen to music.","我聽歌","ngo5 teng1 go1"]
+   ]},
+  {id:2, name:"Time + action", pattern:"Subject + Time + Verb + Object", jp:"S + time + V + O", meaning:"I do X at a particular time", core:true,
+   exercises:[
+    ["I eat tomorrow.","我聽日食飯","ngo5 ting1 jat6 sik6 faan6"],
+    ["I go to London tomorrow.","我聽日去倫敦","ngo5 ting1 jat6 heoi3 Leon4-dun1"],
+    ["I study Cantonese every day.","我每日學廣東話","ngo5 mui5 jat6 hok6 gwong2 dung1 waa2"]
+   ]},
+  {id:3, name:"Want to", pattern:"Subject + 想 + Verb + Object", jp:"S + soeng2 + V + O", meaning:"I want to do X", core:true,
+   exercises:[
+    ["I want to eat.","我想食飯","ngo5 soeng2 sik6 faan6"],
+    ["I want to drink coffee.","我想飲咖啡","ngo5 soeng2 jam2 gaa3 fe1"],
+    ["I want to go to Japan.","我想去日本","ngo5 soeng2 heoi3 jat6 bun2"]
+   ]},
+  {id:4, name:"Have / don't have", pattern:"Subject + 有 / 冇 + Object", jp:"S + jau5 / mou5 + N", meaning:"I have / don't have X", core:true,
+   exercises:[
+    ["I have time.","我有時間","ngo5 jau5 si4 gaan3"],
+    ["I don't have a car.","我冇車","ngo5 mou5 ce1"],
+    ["I don't have money.","我冇錢","ngo5 mou5 cin2"]
+   ]},
+  {id:5, name:"Past experience", pattern:"Subject + Verb + 過 + Object", jp:"S + V + gwo3 + O", meaning:"I've done X before", core:true,
+   exercises:[
+    ["I've been to Japan.","我去過日本","ngo5 heoi3 gwo3 jat6 bun2"],
+    ["I've seen this film before.","我睇過呢套戲","ngo5 tai2 gwo3 ni1 tou3 hei3"],
+    ["I've eaten at this restaurant before.","我食過呢間餐廳","ngo5 sik6 gwo3 ni1 gaan1 caan1 teng1"]
+   ]},
+  {id:6, name:"Negative", pattern:"Subject + 唔 + Verb + Object", jp:"S + m4 + V + O", meaning:"I don't / am not doing X", core:true,
+   exercises:[
+    ["I don't eat spicy food.","我唔食辣","ngo5 m4 sik6 laat6"],
+    ["I don't drink alcohol.","我唔飲酒","ngo5 m4 jam2 zau2"],
+    ["I don't go.","我唔去","ngo5 m4 heoi3"]
+   ]},
+  {id:7, name:"Not yet", pattern:"Subject + 未 + Verb + Object", jp:"S + mei6 + V + O", meaning:"I haven't done X yet", core:true,
+   exercises:[
+    ["I haven't eaten yet.","我未食飯","ngo5 mei6 sik6 faan6"],
+    ["I haven't been to Japan yet.","我未去過日本","ngo5 mei6 heoi3 gwo3 jat6 bun2"],
+    ["He hasn't gone home yet.","佢未返屋企","keoi5 mei6 faan1 uk1 kei2"]
+   ]},
+  {id:8, name:"Action in progress", pattern:"Subject + Verb + 緊 + Object", jp:"S + V + gan2 + O", meaning:"I am currently doing X", core:true,
+   exercises:[
+    ["I'm eating.","我食緊飯","ngo5 sik6 gan2 faan6"],
+    ["She's watching TV.","佢睇緊電視","keoi5 tai2 gan2 din6 si6"],
+    ["We're learning Cantonese.","我哋學緊廣東話","ngo5 dei6 hok6 gan2 gwong2 dung1 waa2"]
+   ]},
+  {id:9, name:"Want-to question", pattern:"Subject + 想唔想 + Verb", jp:"S + soeng2 m4 soeng2 + V", meaning:"Do you want to do X?", core:true,
+   exercises:[
+    ["Do you want to eat?","你想唔想食飯","nei5 soeng2 m4 soeng2 sik6 faan6"],
+    ["Do you want to go?","你想唔想去","nei5 soeng2 m4 soeng2 heoi3"],
+    ["Do you want to drink coffee?","你想唔想飲咖啡","nei5 soeng2 m4 soeng2 jam2 gaa3 fe1"]
+   ]},
+  {id:10, name:"A-not-A question", pattern:"Verb + 唔 + Verb", jp:"V + m4 + V", meaning:"Do you...?", core:true,
+   exercises:[
+    ["Are you going?","你去唔去","nei5 heoi3 m4 heoi3"],
+    ["Do you eat?","你食唔食","nei5 sik6 m4 sik6"],
+    ["Do you know how to speak Cantonese?","你識唔識講廣東話","nei5 sik1 m4 sik1 gong2 gwong2 dung1 waa2"]
+   ]},
+  {id:11, name:"Very / adjective", pattern:"Subject + 好 + Adjective", jp:"S + hou2 + Adj", meaning:"X is very...", core:false,
+   exercises:[
+    ["Today is very hot.","今日好熱","gam1 jat6 hou2 jit6"],
+    ["He is very busy.","佢好忙","keoi5 hou2 mong4"],
+    ["This restaurant is very good.","呢間餐廳好好食","ni1 gaan1 caan1 teng1 hou2 hou2 sik6"]
+   ]},
+  {id:12, name:"Comparative", pattern:"A + Adjective + 過 + B", jp:"A + Adj + gwo3 + B", meaning:"A is more ... than B", core:false,
+   exercises:[
+    ["Today is hotter than yesterday.","今日熱過尋日","gam1 jat6 jit6 gwo3 cam4 jat6"],
+    ["This car is more expensive than that one.","呢架車貴過嗰架","ni1 gaa3 ce1 gwai3 gwo3 go2 gaa3"],
+    ["I'm taller than him.","我高過佢","ngo5 gou1 gwo3 keoi5"]
+   ]},
+  {id:13, name:"Degree / manner", pattern:"Subject + Verb + 得 + Description", jp:"S + V + dak1 + description", meaning:"do something to a particular degree", core:false,
+   exercises:[
+    ["He runs very fast.","佢跑得好快","keoi5 paau2 dak1 hou2 faai3"],
+    ["He eats a lot.","佢食得好多","keoi5 sik6 dak1 hou2 do1"],
+    ["You speak very well.","你講得好好","nei5 gong2 dak1 hou2 hou2"]
+   ]},
+  {id:14, name:"Need to / going to", pattern:"Subject + 要 + Verb", jp:"S + jiu3 + V", meaning:"need to / am going to", core:false,
+   exercises:[
+    ["I need to go to work.","我要返工","ngo5 jiu3 faan1 gung1"],
+    ["I need to leave now.","我要走喇","ngo5 jiu3 zau2 laa3"],
+    ["Tomorrow I need to get up early.","聽日我要早起身","ting1 jat6 ngo5 jiu3 zou2 hei2 san1",
+     ["聽日我要早起身","ting1 jat6 ngo5 jiu3 ziu2 hei2 san1"],
+     ["聽日我要早起身","ting1 jat6 ngo5 jiu3 jiu2 hei2 san1"]]
+   ]},
+  {id:15, name:"Can / may", pattern:"Subject + 可以 + Verb", jp:"S + ho2 ji5 + V", meaning:"can / may", core:false,
+   exercises:[
+    ["Can I sit here?","我可以坐呢度嗎","ngo5 ho2 ji5 co5 ni1 dou6 maa3"],
+    ["Can you help me?","你可以幫我嗎","nei5 ho2 ji5 bong1 ngo5 maa3"],
+    ["We can go tomorrow.","我哋可以聽日去","ngo5 dei6 ho2 ji5 ting1 jat6 heoi3"]
+   ]},
+  {id:16, name:"Know how to", pattern:"Subject + 識 + Verb", jp:"S + sik1 + V", meaning:"know how to do X", core:false,
+   exercises:[
+    ["I know how to swim.","我識游水","ngo5 sik1 jau4 seoi2"],
+    ["I know how to speak Cantonese.","我識講廣東話","ngo5 sik1 gong2 gwong2 dung1 waa2"],
+    ["Do you know how to cook?","你識唔識煮飯","nei5 sik1 m4 sik1 zyu2 faan6"]
+   ]},
+  {id:17, name:"Think / feel", pattern:"Subject + 覺得 + Clause", jp:"S + gok3 dak1 + clause", meaning:"I think / feel that...", core:false,
+   exercises:[
+    ["I think Cantonese is difficult.","我覺得廣東話好難","ngo5 gok3 dak1 gwong2 dung1 waa2 hou2 naan4"],
+    ["I think it's delicious.","我覺得好好食","ngo5 gok3 dak1 hou2 hou2 sik6",["我覺得好食","ngo5 gok3 dak1 hou2 sik6"],["我覺得好味","ngo5 gok3 dak1 hou2 mei6"]],
+    ["I think he's very nice.","我覺得佢好好人","ngo5 gok3 dak1 keoi5 hou2 hou2 jan4"]
+   ]},
+  {id:18, name:"With someone", pattern:"Subject + 同 + Person + Verb", jp:"S + tung4 + person + V", meaning:"do something with someone", core:false,
+   exercises:[
+    ["I eat with my friend.","我同朋友食飯","ngo5 tung4 pang4 jau5 sik6 faan6"],
+    ["I'll go with him.","我同佢一齊去","ngo5 tung4 keoi5 jat1 cai4 heoi3"],
+    ["I'm travelling with my girlfriend.","我同女朋友去旅行","ngo5 tung4 neoi5 pang4 jau5 heoi3 leoi5 hang4"]
+   ]}
+];
+
+let current = null;
+let correct = 0, attempts = 0;
+const stats = JSON.parse(localStorage.getItem("cantoStats") || "{}");
+
+function normalizeChinese(s) {
+  return s.trim()
+    .replace(/[。？！？，,.!?]/g,"")
+    .replace(/\s+/g,"");
+}
+
+function normalizeJyutping(s) {
+  // Jyutping tones are OPTIONAL.
+  // Also allow common learner spelling variants, e.g.
+  // ziu zou / jiu zou for 早起身.
+  let x = s.trim()
+    .toLowerCase()
+    .replace(/[。？！？，,.!?]/g," ")
+    .replace(/\s+/g," ")
+    .replace(/[1-6]/g,"")
+    .trim();
+
+  // Common learner romanisation variants.
+  const variants = {
+    "jiu": "ziu",
+    "yu": "jyu",
+    "yue": "jyut",
+    "ye": "je",
+    "ts": "c",
+    "tz": "z",
+    "ch": "c",
+    "sh": "s"
+  };
+
+  let words = x.split(" ");
+  words = words.map(word => variants[word] || word);
+
+  return words.join("");
+}
+
+function levenshtein(a, b) {
+  const dp = Array.from({length: b.length + 1}, (_, i) => [i]);
+  for (let j = 0; j <= a.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      dp[i][j] = Math.min(
+        dp[i-1][j] + 1,
+        dp[i][j-1] + 1,
+        dp[i-1][j-1] + (b[i-1] === a[j-1] ? 0 : 1)
+      );
+    }
+  }
+  return dp[b.length][a.length];
+}
+
+function forgivingJyutpingMatch(user, expected) {
+  const u = normalizeJyutping(user);
+  const e = normalizeJyutping(expected);
+
+  if (u === e) return true;
+
+  // Compare syllables before spaces are removed.
+  const userSyllables = user.trim().toLowerCase()
+    .replace(/[。？！？，,.!?]/g," ")
+    .replace(/[1-6]/g,"")
+    .split(/\s+/).filter(Boolean);
+
+  const expectedSyllables = expected.trim().toLowerCase()
+    .replace(/[。？！？，,.!?]/g," ")
+    .replace(/[1-6]/g,"")
+    .split(/\s+/).filter(Boolean);
+
+  if (userSyllables.length !== expectedSyllables.length) return false;
+
+  // A maximum of two spelling errors per sentence, provided no individual
+  // syllable is more than two edits away.
+  let totalDistance = 0;
+  for (let i = 0; i < expectedSyllables.length; i++) {
+    const d = levenshtein(userSyllables[i], expectedSyllables[i]);
+    if (d > 2) return false;
+    totalDistance += d;
+  }
+  return totalDistance <= 2;
+}
+
+function isCorrectAnswer(user, expectedChinese, expectedJyutping, alternatives = []) {
+  const userChinese = normalizeChinese(user);
+  const accepted = [[expectedChinese, expectedJyutping], ...alternatives];
+
+  return accepted.some(([chinese, jyutping]) => {
+    return userChinese === normalizeChinese(chinese) ||
+           forgivingJyutpingMatch(user, jyutping);
+  });
+}
+function updateStats() {
+  document.getElementById("correct").textContent = correct;
+  document.getElementById("attempts").textContent = attempts;
+  document.getElementById("accuracy").textContent = attempts ? Math.round(correct/attempts*100)+"%" : "0%";
+}
+function available() {
+  const mode = document.getElementById("mode").value;
+  if (mode === "core") return structures.filter(s=>s.core);
+  if (mode === "weak") return structures.filter(s=>(stats[s.id]||0) < 0);
+  return structures;
+}
+function newQuestion() {
+  const pool = available();
+  const s = pool[Math.floor(Math.random()*pool.length)];
+  const ex = s.exercises[Math.floor(Math.random()*s.exercises.length)];
+  current = {s, ex};
+  document.getElementById("structureName").innerHTML = "<strong>Structure "+s.id+": "+s.name+"</strong>";
+  document.getElementById("structure").textContent = s.pattern;
+  document.getElementById("structureJp").textContent = s.jp;
+  document.getElementById("structureMeaning").textContent = s.meaning;
+  document.getElementById("prompt").textContent = ex[0];
+  document.getElementById("hint").textContent = "";
+  document.getElementById("answer").value = "";
+  document.getElementById("feedback").innerHTML = "";
+  document.getElementById("answer").focus();
+}
+function check() {
+  if (!current) return;
+  const user = document.getElementById("answer").value.trim();
+  if (!user) return;
+
+  const expectedChinese = current.ex[1];
+  const expectedJyutping = current.ex[2];
+
+  // Accept Traditional Chinese OR Jyutping, with or without tone numbers.
+  const alternatives = current.ex.slice(3);
+  const ok = isCorrectAnswer(user, expectedChinese, expectedJyutping, alternatives);
+
+  attempts++;
+  if (ok) {
+    correct++;
+    stats[current.s.id] = (stats[current.s.id]||0) + 1;
+  } else {
+    stats[current.s.id] = (stats[current.s.id]||0) - 1;
+  }
+  localStorage.setItem("cantoStats", JSON.stringify(stats));
+  updateStats();
+  const cls = ok ? "correct" : "incorrect";
+  document.getElementById("feedback").className = "feedback "+cls;
+
+  let diagnosis = "";
+  if (!ok) {
+    const userText = user.trim();
+    const expectedChinese = current.ex[1];
+    const expectedJp = current.ex[2];
+
+    if (/[一-龥]/.test(userText)) {
+      diagnosis =
+        "<p><strong>What to check:</strong> Compare your sentence with the model. " +
+        "Look first at the sentence structure, then at each word. Ask yourself: " +
+        "did I use the right grammar pattern, and did I choose the right verb/noun?</p>";
+    } else {
+      diagnosis =
+        "<p><strong>Romanisation tip:</strong> Tone numbers are optional. " +
+        "Small spelling mistakes are normally tolerated, but check the individual " +
+        "syllables if a word is substantially different from the model.</p>";
+    }
+
+    // Give a simple structure-focused diagnosis where possible.
+    const expectedWords = expectedJp.split(/\s+/);
+    const userWords = userText.toLowerCase()
+      .replace(/[1-6]/g,"")
+      .replace(/[。？！？，,.!?]/g," ")
+      .split(/\s+/).filter(Boolean);
+
+    if (userWords.length !== expectedWords.length && userWords.length > 0) {
+      diagnosis += "<p><strong>Likely issue:</strong> the number of words/syllables " +
+        "doesn't match the expected sentence, so check the structure.</p>";
+    }
+  }
+
+  document.getElementById("feedback").innerHTML =
+    (ok ? "<strong>✅ Correct!</strong>" : "<strong>Not quite.</strong>") +
+    "<p>Model answer:</p><div class='answer'>"+current.ex[1]+"。</div>" +
+    "<div class='jp-big'>"+current.ex[2]+"</div>" +
+    "<p><strong>Structure:</strong> "+current.s.pattern+"</p>" +
+    (current.ex.length > 3 ? "<p><strong>Other accepted ways:</strong> " +
+      current.ex.slice(3).map(a => a[0] + " (" + a[1] + ")").join(" · ") + "</p>" : "") +
+    diagnosis +
+    (ok ? "<p>Great — different natural ways of expressing the same idea can be correct.</p>" :
+          "<p>Try saying the model sentence aloud, then make a new sentence using the same structure.</p>");
+}
+function showHint() {
+  if (!current) return;
+  document.getElementById("hint").textContent = "Pattern: "+current.s.pattern+"  |  Jyutping framework: "+current.s.jp;
+}
+function speakSentence() {
+  if (!current || !("speechSynthesis" in window)) {
+    document.getElementById("feedback").className = "feedback incorrect";
+    document.getElementById("feedback").innerHTML =
+      "<strong>Speech isn't available in this browser.</strong><p>Try opening the program in Microsoft Edge or Google Chrome.</p>";
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const text = current.ex[1];
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  // Prefer a Cantonese/Hong Kong voice.
+  const voices = window.speechSynthesis.getVoices();
+  const cantoneseVoice =
+    voices.find(v => /yue[-_]HK/i.test(v.lang)) ||
+    voices.find(v => /zh[-_]HK/i.test(v.lang)) ||
+    voices.find(v => /zh[-_]TW/i.test(v.lang)) ||
+    voices.find(v => /cantonese|hong kong/i.test(v.name));
+
+  if (cantoneseVoice) {
+    utterance.voice = cantoneseVoice;
+    utterance.lang = cantoneseVoice.lang;
+  } else {
+    // Ask the browser/OS for a Hong Kong Chinese voice if one exists.
+    utterance.lang = "zh-HK";
+  }
+
+  utterance.rate = 0.82;
+  utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
+document.getElementById("checkBtn").onclick = check;
+document.getElementById("speakBtn").onclick = speakSentence;
+document.getElementById("hintBtn").onclick = showHint;
+document.getElementById("nextBtn").onclick = newQuestion;
+document.getElementById("mode").onchange = newQuestion;
+document.getElementById("answer").addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === "Enter") check();
+});
+if ('speechSynthesis' in window) { window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); }
+updateStats();
+newQuestion();
+</script>
+</body>
+</html>
